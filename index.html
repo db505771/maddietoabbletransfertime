@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+body {
+  margin: 0;
+  background: #111;
+  font-family: Arial;
+  color: white;
+  padding: 20px;
+}
+
+h2 {
+  margin-top: 0;
+}
+
+/* CARDS */
+.card {
+  background: #000000;
+  padding: 14px;
+  border-radius: 14px;
+  margin-bottom: 10px;
+  cursor: pointer;
+}
+
+.time {
+  font-size: 20px;
+  font-weight: bold;
+}
+
+/* POPUP BACKDROP */
+.popup {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  transition: 0.25s ease;
+}
+
+/* SHOW STATE */
+.popup.show {
+  background: rgba(0,0,0,0.75);
+  pointer-events: auto;
+}
+
+/* POPUP BOX (SLIDE ANIMATION) */
+.box {
+  background: #2b2b2b;
+  padding: 20px;
+  border-radius: 16px;
+  text-align: center;
+  width: 300px;
+
+  transform: translateY(30px);
+  opacity: 0;
+  transition: 0.25s ease;
+}
+
+.popup.show .box {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+/* BUTTONS */
+button {
+  background: white;
+  color: black;
+  border: none;
+  padding: 10px 16px;
+  border-radius: 999px;
+  margin: 5px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.loading {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* XP ANIMATION */
+.xp {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 22px;
+  font-weight: bold;
+  color: #00ff88;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.xp.show {
+  animation: floatUp 1s ease forwards;
+}
+
+@keyframes floatUp {
+  0% { opacity: 0; transform: translate(-50%, 0); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -80px); }
+}
+
+</style>
+</head>
+
+<body>
+
+<h2>Maddie's available times to transfer</h2>
+<div id="list"></div>
+
+<!-- POPUP -->
+<div class="popup" id="popup">
+  <div class="box">
+    <p id="text"></p>
+    <button id="yesBtn" onclick="confirm()">Yes</button>
+    <button onclick="closePopup()">No</button>
+  </div>
+</div>
+
+<!-- XP POPUP -->
+<div class="xp" id="xp">+XP</div>
+
+<script>
+
+const API = "https://script.google.com/macros/s/AKfycbwOzeE9M0g9WDj4NtNigobIimxPum4pWuYViT56JDyl45eIMr5fC2E9bmo2iaw-zC0h/exec";
+
+let selected = {};
+
+/* LOAD */
+async function load() {
+  const res = await fetch(API + "?action=maddie");
+  const data = await res.json();
+
+  const list = document.getElementById("list");
+  list.innerHTML = "";
+
+  data.forEach(item => {
+    const div = document.createElement("div");
+    div.className = "card";
+
+    div.innerHTML = `
+      <div>${item.date}</div>
+      <div class="time">${item.minutes} min</div>
+    `;
+
+    div.onclick = () => openPopup(item);
+
+    list.appendChild(div);
+  });
+}
+
+/* POPUP OPEN (SLIDE IN) */
+function openPopup(item) {
+  selected = item;
+
+  document.getElementById("text").innerText =
+    `Transfer ${item.minutes} minutes to Abbie?`;
+
+  document.getElementById("popup").classList.add("show");
+}
+
+/* CLOSE POPUP */
+function closePopup() {
+  document.getElementById("popup").classList.remove("show");
+}
+
+/* XP EFFECT */
+function showXP(value) {
+  const xp = document.getElementById("xp");
+  xp.innerText = `+${value} MINUTES ADDED TO ABBIE`;
+  xp.classList.remove("show");
+
+  void xp.offsetWidth; // restart animation
+
+  xp.classList.add("show");
+}
+
+/* CONFIRM TRANSFER */
+async function confirm() {
+  const btn = document.getElementById("yesBtn");
+
+  btn.innerText = "Transferring...";
+  btn.classList.add("loading");
+
+  try {
+    await fetch(
+      `${API}?action=transfer&row=${selected.row}&minutes=${selected.minutes}&date=${encodeURIComponent(selected.date)}`
+    );
+
+    closePopup();
+
+    // XP animation 🎮
+    showXP(selected.minutes);
+
+    load();
+
+  } finally {
+    btn.innerText = "Yes";
+    btn.classList.remove("loading");
+  }
+}
+
+load();
+
+</script>
+
+</body>
+</html>
