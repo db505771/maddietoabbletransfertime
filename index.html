@@ -5,13 +5,15 @@
 body {
   margin: 0;
   background: #000000;
-  font-family: Arial;
+  font-family: Arial, sans-serif;
   color: white;
-  padding: 20px;
+  padding: 10px; /* Minimal padding so items sit clean right at the top */
 }
 
-h2 {
-  margin-top: 0;
+#list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 /* CARDS */
@@ -19,13 +21,18 @@ h2 {
   background: #111111;
   padding: 14px;
   border-radius: 14px;
-  margin-bottom: 10px;
   cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.card:hover {
+  transform: scale(1.01);
 }
 
 .time {
   font-size: 20px;
   font-weight: bold;
+  color: #00ff88;
 }
 
 /* POPUP BACKDROP */
@@ -53,7 +60,6 @@ h2 {
   border-radius: 16px;
   text-align: center;
   width: 300px;
-
   transform: translateY(30px);
   opacity: 0;
   transition: 0.25s ease;
@@ -92,6 +98,9 @@ button {
   color: #00ff88;
   opacity: 0;
   pointer-events: none;
+  text-align: center;
+  width: 90%;
+  z-index: 10;
 }
 
 .xp.show {
@@ -103,16 +112,13 @@ button {
   20% { opacity: 1; }
   100% { opacity: 0; transform: translate(-50%, -80px); }
 }
-
 </style>
 </head>
 
 <body>
 
-<h2></h2>
 <div id="list"></div>
 
-<!-- POPUP -->
 <div class="popup" id="popup">
   <div class="box">
     <p id="text"></p>
@@ -121,45 +127,50 @@ button {
   </div>
 </div>
 
-<!-- XP POPUP -->
 <div class="xp" id="xp">+XP</div>
 
 <script>
-
 const API = "https://script.google.com/macros/s/AKfycbwOzeE9M0g9WDj4NtNigobIimxPum4pWuYViT56JDyl45eIMr5fC2E9bmo2iaw-zC0h/exec";
 
 let selected = {};
 
-/* LOAD */
+/* LOAD MADDIE SESSIONS */
 async function load() {
-  const res = await fetch(API + "?action=maddie");
-  const data = await res.json();
+  try {
+    const res = await fetch(API + "?action=maddie");
+    const data = await res.json();
 
-  const list = document.getElementById("list");
-  list.innerHTML = "";
+    const list = document.getElementById("list");
+    list.innerHTML = "";
 
-  data.forEach(item => {
-    const div = document.createElement("div");
-    div.className = "card";
+    if (data.length === 0) {
+      list.innerHTML = `<div style="color: #666; text-align: center; margin-top: 20px;">No pending playtime records found.</div>`;
+      return;
+    }
 
-    div.innerHTML = `
-      <div>${item.date}</div>
-      <div class="time">${item.minutes} min</div>
-    `;
+    data.forEach(item => {
+      const div = document.createElement("div");
+      div.className = "card";
 
-    div.onclick = () => openPopup(item);
+      // Uses item.game and item.session parameters returned from updated getMaddie()
+      div.innerHTML = `
+        <div style="font-size: 12px; color: #aaa;">${item.date}</div>
+        <div style="font-weight: bold; font-size: 14px; margin: 2px 0; color: #eee;">Status: ${item.game}</div>
+        <div class="time">${item.session} min</div>
+      `;
 
-    list.appendChild(div);
-  });
+      div.onclick = () => openPopup(item);
+      list.appendChild(div);
+    });
+  } catch (err) {
+    document.getElementById("list").innerHTML = `<div style="color: #ff4444; text-align: center; margin-top: 20px;">Error fetching data. Check Web App configuration.</div>`;
+  }
 }
 
 /* POPUP OPEN (SLIDE IN) */
 function openPopup(item) {
   selected = item;
-
-  document.getElementById("text").innerText =
-    `Transfer ${item.minutes} minutes to Abbie?`;
-
+  document.getElementById("text").innerText = `Transfer ${item.session} minutes to Abbie?`;
   document.getElementById("popup").classList.add("show");
 }
 
@@ -173,9 +184,7 @@ function showXP(value) {
   const xp = document.getElementById("xp");
   xp.innerText = `+${value} MINUTES ADDED TO ABBIE`;
   xp.classList.remove("show");
-
-  void xp.offsetWidth; // restart animation
-
+  void xp.offsetWidth; // Force CSS layout engine reflow to restart animation sequence
   xp.classList.add("show");
 }
 
@@ -187,25 +196,21 @@ async function confirm() {
   btn.classList.add("loading");
 
   try {
-    await fetch(
-      `${API}?action=transfer&row=${selected.row}&minutes=${selected.minutes}&date=${encodeURIComponent(selected.date)}`
-    );
-
+    // Submits via parameter formats built into your new backend transfer routine
+    await fetch(`${API}?action=transfer&row=${selected.row}&session=${selected.session}`);
     closePopup();
-
-    // XP animation 🎮
-    showXP(selected.minutes);
-
+    showXP(selected.session);
     load();
-
+  } catch (e) {
+    alert("Transfer failed to process.");
   } finally {
     btn.innerText = "Yes";
     btn.classList.remove("loading");
   }
 }
 
+// Startup execution
 load();
-
 </script>
 
 </body>
